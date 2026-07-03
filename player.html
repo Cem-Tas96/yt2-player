@@ -62,7 +62,10 @@
           post({ evt: 'ready' });
           if (timeTimer) clearInterval(timeTimer);
           timeTimer = setInterval(function () {
-            try { post({ evt: 'time', t: player.getCurrentTime() }); } catch (_) {}
+            // getCurrentTime NICHT als post()-Argument auswerten: wirft es (Player kurz nicht bereit),
+            // würde das Event ganz ausfallen und SponsorBlock einfrieren. Immer posten, Fallback 0.
+            var t = 0; try { var g = player.getCurrentTime(); if (typeof g === 'number') t = g; } catch (_) {}
+            post({ evt: 'time', t: t });
           }, 400);
         },
         onStateChange: function (e) { post({ evt: 'state', state: e.data }); if (e.data === 1) hideMsg(); },
