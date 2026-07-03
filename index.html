@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>yt2-player</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f0f0f;color:#eee;font:15px system-ui,sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:24px}
+  a{color:#5b9dff}
+  .frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;margin-top:16px}
+  iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  code{background:#222;padding:2px 6px;border-radius:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>yt2-player</h1>
+  <p>Statische Remote-HTTPS-Player-Seite. Einbinden per
+     <code>player.html?v=&lt;VIDEO_ID&gt;</code> als iframe; Steuerung über <code>postMessage</code>.</p>
+  <p>Selbsttest (spielt ein Video):</p>
+  <div class="frame"><iframe src="player.html?v=aqz-KE-bpKQ" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>
+  <p style="margin-top:16px;color:#888">Protokoll: App→Player <code>{__yt2cmd:1,cmd,arg,v}</code> ·
+     Player→App <code>{__yt2:1,evt,…}</code>.</p>
+</div>
+</body>
+</html>

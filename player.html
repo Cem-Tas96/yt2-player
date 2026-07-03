@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Player</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #000; overflow: hidden; }
+  #p, iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+         color: #888; font: 15px system-ui, sans-serif; background: #000; }
+</style>
+</head>
+<body>
+<div id="msg">Lade Video…</div>
+<div id="p"></div>
+<script>
+/*
+ * Remote-HTTPS-Player-Proxy.
+ * Zweck: YouTube rendert im Android-WebView schwarz (nur Ton), wenn die Elternseite von einer LOKALEN
+ * Origin (http://127.0.0.1 / lokale IP) kommt. Diese Seite wird von einer echten https://-Origin
+ * (GitHub Pages) ausgeliefert -> das eingebettete YouTube-IFrame rendert normal. Die App (localhost)
+ * bettet DIESE Seite als iframe ein und steuert sie per postMessage.
+ *
+ * Protokoll:
+ *   App  -> Player:  { __yt2cmd:1, cmd:'play'|'pause'|'seek'|'rate'|'mute'|'unmute'|'load', arg, v }
+ *   Player -> App:   { __yt2:1, evt:'ready'|'state'|'time'|'error', ... }
+ */
+(function () {
+  var q = new URLSearchParams(location.search);
+  var vid = (q.get('v') || '').trim();
+  var start = parseInt(q.get('t') || '0', 10) || 0;
+  var player = null, timeTimer = null;
+
+  function post(msg) {
+    msg.__yt2 = 1;
+    try { if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*'); } catch (e) {}
+  }
+  function hideMsg() { var m = document.getElementById('msg'); if (m) m.style.display = 'none'; }
+  function showMsg(t) { var m = document.getElementById('msg'); if (m) { m.textContent = t; m.style.display = 'flex'; } }
+
+  if (!vid) { showMsg('Kein Video angegeben (?v=…)'); return; }
+
+  // YouTube IFrame API laden — von dieser https-Origin, deshalb rendert das Video (kein Schwarzbild).
+  var tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+
+  window.onYouTubeIframeAPIReady = function () {
+    player = new YT.Player('p', {
+      videoId: vid,
+      // playsinline:0 -> im WebView spielt das Video im NATIVEN Vollbild (kein User-Gesture nötig).
+      // Auf der https-Origin ist das erlaubt und rendert -> „automatisch Vollbild" + kein Schwarzbild.
+      playerVars: {
+        autoplay: 1, playsinline: 0, controls: 1, rel: 0, modestbranding: 1,
+        iv_load_policy: 3, fs: 1, start: start
+      },
+      events: {
+        onReady: function (e) {
+          hideMsg();
+          try { e.target.playVideo(); } catch (_) {}
+          post({ evt: 'ready' });
+          if (timeTimer) clearInterval(timeTimer);
+          timeTimer = setInterval(function () {
+            try { post({ evt: 'time', t: player.getCurrentTime() }); } catch (_) {}
+          }, 400);
+        },
+        onStateChange: function (e) { post({ evt: 'state', state: e.data }); if (e.data === 1) hideMsg(); },
+        onError: function (e) { post({ evt: 'error', code: e.data }); showMsg('Video nicht abspielbar (' + e.data + ')'); }
+      }
+    });
+  };
+
+  // Steuerbefehle aus der App (postMessage). Nur unser Protokoll ausführen.
+  window.addEventListener('message', function (ev) {
+    var d = ev.data;
+    if (!d || d.__yt2cmd !== 1 || !player) return;
+    try {
+      switch (d.cmd) {
+        case 'play':   player.playVideo(); break;
+        case 'pause':  player.pauseVideo(); break;
+        case 'seek':   player.seekTo(Number(d.arg) || 0, true); break;
+        case 'rate':   player.setPlaybackRate(Number(d.arg) || 1); break;
+        case 'mute':   player.mute(); break;
+        case 'unmute': player.unMute(); break;
+        case 'load':   if (d.v) { showMsg('Lade Video…'); player.loadVideoById(String(d.v)); } break;
+      }
+    } catch (e) {}
+  });
+})();
+</script>
+</body>
+</html>
